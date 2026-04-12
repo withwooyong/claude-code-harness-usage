@@ -1,0 +1,30 @@
+spring:
+  ai:
+    openai:
+      api-key: test-key
+      chat:
+        options:
+          model: gpt-4o-mini
+          max-tokens: 2048
+          temperature: 0.7
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  security:
+    user:
+      name: ${SPRING_SECURITY_USER:test-user}
+      password: ${SPRING_SECURITY_PASSWORD:test-password}
+
+server:
+  port: 8080
+
+harness:
+  allowed-base-dir: ${HARNESS_ALLOWED_BASE_DIR:./}

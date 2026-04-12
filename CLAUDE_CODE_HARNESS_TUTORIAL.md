@@ -8,7 +8,7 @@
 4. [Phase 1 - 기초: LLM API 연동 (OpenAI)](#4-phase-1---기초-llm-api-연동-openai)
 5. [Phase 2 - 중급: Tool Use & Agentic Loop (OpenAI)](#5-phase-2---중급-tool-use--agentic-loop-openai)
 6. [Phase 3 - 핵심: Claude Code CLI Harness](#6-phase-3---핵심-claude-code-cli-harness)
-7. [Phase 4 - 실전: Claude Agent SDK & 평가 시스템](#7-phase-4---실전-claude-agent-sdk--평가-시스템)
+7. [Phase 4 - 실전: 하네스 설계 실습](#7-phase-4---실전-하네스-설계-실습)
 8. [프로젝트 진행 방법](#8-프로젝트-진행-방법)
 
 ---
@@ -73,31 +73,90 @@
 | Phase 1 | LLM API 기본 연동 | Messages API, 스트리밍, SSE | **OpenAI** |
 | Phase 2 | Tool Use & Agentic Loop | Function Calling, 도구 실행 루프 | **OpenAI** |
 | Phase 3 | Claude Code CLI Harness | `claude -p`, 파이프, JSON 출력, 자동화 | **Claude Code** |
-| Phase 4 | Agent SDK & 평가 시스템 | SDK, Hooks, 세션, 평가 | **Claude Agent SDK** |
+| Phase 4 | 하네스 설계 실습 | CLAUDE.md, settings.json, hooks, 권한, 평가 | **Claude Code** |
 
-### 2.2 기술 스택
+### 2.2 프로젝트 아키텍처
 
-**프론트엔드 (Next.js)**
-- Next.js 14+ (App Router)
-- TypeScript
-- Tailwind CSS
-- Server-Sent Events (SSE) 클라이언트
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    사용자 (브라우저)                           │
+└──────────────────────┬──────────────────────────────────────┘
+                       │
+┌──────────────────────▼──────────────────────────────────────┐
+│              Frontend (Next.js 14+ / App Router)            │
+│                                                             │
+│  ┌─────────┐  ┌─────────┐  ┌──────────┐  ┌──────────────┐  │
+│  │ /chat   │  │ /tools  │  │ /harness │  │ /agent-sdk   │  │
+│  │ Phase 1 │  │ Phase 2 │  │ Phase 3  │  │ Phase 4      │  │
+│  └────┬────┘  └────┬────┘  └────┬─────┘  └──────┬───────┘  │
+│       │            │            │               │           │
+│  API Routes (Next.js Server-Side)                           │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  /api/chat/stream  /api/tools  /api/harness  /api/… │    │
+│  └──────────────────────┬──────────────────────────────┘    │
+└─────────────────────────┼───────────────────────────────────┘
+                          │ HTTP (REST + SSE)
+┌─────────────────────────▼───────────────────────────────────┐
+│              Backend (Spring Boot 3.x / Java 17+)           │
+│              빌드: Gradle (Groovy DSL)                       │
+│                                                             │
+│  ┌───────────────────────────────────────────────────────┐  │
+│  │ Controller Layer                                      │  │
+│  │  ChatController ─ ToolController ─ HarnessController  │  │
+│  └──────────────────────┬────────────────────────────────┘  │
+│  ┌──────────────────────▼────────────────────────────────┐  │
+│  │ Service Layer                                         │  │
+│  │  OpenAiChatService   ToolDispatcher   ClaudeCodeSvc   │  │
+│  └───┬──────────────────────┬────────────────┬───────────┘  │
+└──────┼──────────────────────┼────────────────┼──────────────┘
+       │                      │                │
+       ▼                      ▼                ▼
+┌──────────────┐  ┌───────────────┐  ┌─────────────────────┐
+│  OpenAI API  │  │ Tool 실행기    │  │ Claude Code CLI     │
+│  (Phase 1-2) │  │ (Phase 2)     │  │ claude -p (Phase 3) │
+│  gpt-4o-mini │  │ 날씨,계산,검색 │  │ Agent SDK (Phase 4) │
+└──────────────┘  └───────────────┘  └─────────────────────┘
+```
 
-**백엔드 (Spring Boot)**
-- Java 17+
-- Spring Boot 3.x
-- Spring AI (OpenAI 통합) ← Phase 1-2
-- ProcessBuilder (Claude Code CLI 호출) ← Phase 3
-- WebFlux (스트리밍용)
+### 2.3 기술 스택
 
-### 2.3 사전 준비사항
+**프론트엔드**
 
-- [ ] Node.js 18+ 설치
-- [ ] Java 17+ & Maven/Gradle 설치
-- [ ] OpenAI API 키 보유 (Phase 1-2 용)
-- [ ] Claude Code CLI 설치 (`npm install -g @anthropic-ai/claude-code`)
-- [ ] Claude Max 구독 활성화 (Phase 3-4 용)
-- [ ] `claude` 명령어 동작 확인 (`claude -p "hello"`)
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| Next.js | 14+ | App Router, API Routes |
+| TypeScript | 5.x | 타입 안전성 |
+| Tailwind CSS | 3.x | UI 스타일링 |
+| SSE Client | - | 스트리밍 응답 수신 |
+
+**백엔드**
+
+| 기술 | 버전 | 용도 |
+|------|------|------|
+| Java | 21 | 언어 |
+| Spring Boot | 4.0.5 | 웹 프레임워크 |
+| **Gradle (Groovy DSL)** | 8.x | **빌드 도구** |
+| Spring AI | 2.0.0-M4 | OpenAI 통합 (Phase 1-2) |
+| Spring WebFlux | - | SSE 스트리밍 |
+| ProcessBuilder | - | Claude Code CLI 호출 (Phase 3) |
+
+**인프라 / 도구**
+
+| 기술 | 용도 |
+|------|------|
+| OpenAI API (gpt-4o-mini) | Phase 1-2 LLM 호출 |
+| Claude Code CLI (`claude -p`) | Phase 3 harness |
+| Claude Agent SDK (Python) | Phase 4 평가 시스템 |
+| Git | 버전 관리 |
+
+### 2.4 사전 준비사항
+
+- [x] Node.js 18+ 설치 (v22.17.0)
+- [x] Java 21+ 설치 (OpenJDK 25)
+- [x] OpenAI API 키 설정 (`.env` 파일)
+- [x] Claude Code CLI 설치
+- [x] Claude Max 구독 활성화
+- [x] `claude -p "hello"` 동작 확인
 
 ---
 
@@ -143,7 +202,8 @@ claude-code-harness-usage/
 │   │       └── AppConfig.java
 │   ├── src/main/resources/
 │   │   └── application.yml
-│   └── pom.xml
+│   ├── build.gradle
+│   └── settings.gradle
 │
 ├── harness-scripts/                   # Phase 3-4: 자동화 스크립트
 │   ├── 01-basic-print.sh                 # claude -p 기본
@@ -183,45 +243,75 @@ claude-code-harness-usage/
 
 curl https://start.spring.io/starter.zip \
   -d dependencies=web,webflux \
-  -d type=maven-project \
+  -d type=gradle-project \
   -d language=java \
-  -d bootVersion=3.3.0 \
+  -d bootVersion=4.0.5 \
   -d baseDir=backend \
   -d groupId=com.example \
   -d artifactId=harness \
+  -d javaVersion=21 \
   -o backend.zip && unzip backend.zip
 ```
 
 #### Step 2: Spring AI OpenAI 의존성
 
-**`pom.xml`**:
-```xml
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-bom</artifactId>
-            <version>1.0.0</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
+**`build.gradle`**:
+```groovy
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.0.5'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
 
-<dependencies>
-    <!-- Spring AI OpenAI -->
-    <dependency>
-        <groupId>org.springframework.ai</groupId>
-        <artifactId>spring-ai-openai-spring-boot-starter</artifactId>
-    </dependency>
-</dependencies>
+group = 'com.example'
+version = '0.0.1-SNAPSHOT'
 
-<repositories>
-    <repository>
-        <id>spring-milestones</id>
-        <url>https://repo.spring.io/milestone</url>
-    </repository>
-</repositories>
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    set('springAiVersion', "2.0.0-M4")
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-h2console'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.ai:spring-ai-starter-model-openai'
+    compileOnly 'org.projectlombok:lombok'
+    runtimeOnly 'com.h2database:h2'
+    annotationProcessor 'org.projectlombok:lombok'
+    testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testCompileOnly 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+dependencyManagement {
+    imports {
+        mavenBom "org.springframework.ai:spring-ai-bom:${springAiVersion}"
+    }
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
 ```
 
 #### Step 3: 설정 파일
@@ -458,7 +548,7 @@ export default function ChatPage() {
 ### 4.3 Phase 1 실습 체크리스트
 
 - [ ] `OPENAI_API_KEY` 환경변수 설정
-- [ ] Spring Boot 서버 실행 (`mvn spring-boot:run`)
+- [ ] Spring Boot 서버 실행 (`./gradlew bootRun`)
 - [ ] `curl -X POST http://localhost:8080/api/chat -H "Content-Type: application/json" -d '{"message":"안녕"}'`
 - [ ] 스트리밍 엔드포인트 테스트
 - [ ] Next.js 프론트엔드에서 채팅 확인 (`npm run dev`, http://localhost:3000/chat)
@@ -852,7 +942,7 @@ claude -p --output-format stream-json "파일을 읽고 분석해줘"
 
 ```bash
 # 파일 내용을 분석
-cat pom.xml | claude -p "이 빌드 파일의 의존성을 분석해줘"
+cat build.gradle | claude -p "이 빌드 파일의 의존성을 분석해줘"
 
 # Git diff를 리뷰
 git diff | claude -p "이 변경사항을 코드 리뷰해줘"
@@ -1361,397 +1451,383 @@ export default function HarnessPage() {
 
 ---
 
-## 7. Phase 4 - 실전: Claude Agent SDK & 평가 시스템
+## 7. Phase 4 - 실전: 하네스 설계 실습
 
 ### 학습 목표
-- Claude Agent SDK로 프로덕션급 에이전트 구축
-- Hooks로 도구 실행 감시/제어
-- 세션 관리로 맥락 유지
-- 평가(Eval) 시스템으로 에이전트 품질 측정
+- **하네스의 5가지 구성요소**를 직접 설계하고 적용
+- CLAUDE.md, settings.json, hooks로 Claude의 작업 환경을 제어
+- 같은 프롬프트라도 **하네스 유무에 따라 결과가 달라지는 것**을 체험
+- 평가(Eval) 시스템으로 하네스 품질을 측정
 
-> **Claude Agent SDK**는 `claude -p`보다 더 세밀한 제어가 가능합니다.
-> Max 구독으로 사용 가능하며, Python/TypeScript에서 라이브러리로 호출합니다.
+> **Phase 3에서 깨달은 것:** `claude -p`가 Agentic Loop를 대체한다.
+> **Phase 4에서 깨달을 것:** 같은 `claude -p`라도 **어떤 하네스 위에서 돌리느냐**에 따라 결과가 완전히 달라진다.
 
 ---
 
-### 7.1 Agent SDK 설치
+### 7.0 하네스란 무엇인가 (복습)
 
+```
+빈 책상 (하네스 없이)              완비된 작업실 (하네스 갖추고)
+┌─────────────────┐            ┌─────────────────────────────┐
+│                 │            │ CLAUDE.md     → 프로젝트 규칙│
+│  claude -p      │            │ settings.json → 권한 제어    │
+│  "분석해줘"     │     vs     │ hooks         → 자동 검증    │
+│                 │            │ plan.md       → 작업 계획    │
+│  → 매번 다른    │            │ handoff.md    → 인수인계     │
+│    결과         │            │                             │
+└─────────────────┘            │ → 일관된 고품질 결과         │
+                               └─────────────────────────────┘
+```
+
+**하네스의 5가지 구성요소:**
+
+| 구성요소 | 파일 | 역할 | 비유 |
+|---------|------|------|------|
+| **시스템 프롬프트** | `CLAUDE.md` | 프로젝트 규칙과 맥락 | 작업 지침서 |
+| **권한 설정** | `.claude/settings.json` | 허용/차단 도구 제어 | 출입 카드 |
+| **자동 개입** | `.claude/settings.json` (hooks) | 도구 실행 후 자동 검증 | 감시 카메라 |
+| **작업 계획** | `plan.md` | 수정 전 계획 먼저 | 설계도 |
+| **인수인계** | `handoff.md` | 세션 종료 시 상태 기록 | 업무 일지 |
+
+---
+
+### 7.1 실습 1: CLAUDE.md 작성
+
+프로젝트 루트에 `CLAUDE.md`를 만들어 Claude의 행동 규칙을 정의합니다.
+
+**`backend/CLAUDE.md`** 예시:
+```markdown
+# 프로젝트 작업 계약서
+
+## 명령
+- dev: `./gradlew bootRun`
+- test: `./gradlew test`
+- build: `./gradlew build`
+
+## 경계
+- api: `src/main/java/com/example/harness/controller/`
+- service: `src/main/java/com/example/harness/service/`
+- config: `src/main/java/com/example/harness/config/`
+
+## 안전 규칙
+- .env 파일은 절대 읽거나 수정하지 마세요
+- application.yml의 api-key 값을 로그에 출력하지 마세요
+- 파일을 삭제하기 전에 반드시 확인을 요청하세요
+
+## 코드 스타일
+- 한국어 주석 사용
+- Java record 타입을 DTO로 활용
+- 서비스 클래스는 생성자 주입만 사용
+
+## 검증
+- 코드 수정 후 반드시 `./gradlew build` 실행
+- 테스트가 깨지면 수정 전으로 되돌리기
+```
+
+#### 비교 실험: CLAUDE.md 유무 차이
+
+**CLAUDE.md 없이:**
 ```bash
-# Python
-pip install claude-agent-sdk
-
-# TypeScript
-npm install @anthropic-ai/claude-agent-sdk
+cd backend
+claude -p "ChatController에 에러 핸들링을 추가해줘"
+# → 스타일이 일관되지 않고, 테스트 없이 수정할 수 있음
 ```
 
-### 7.2 기본 사용법
-
-**Python:**
-```python
-import asyncio
-from claude_agent_sdk import query, ClaudeAgentOptions
-
-async def basic_query():
-    """기본 질의"""
-    async for message in query(
-        prompt="현재 디렉토리의 파일 목록을 보여줘",
-        options=ClaudeAgentOptions(
-            allowed_tools=["Bash", "Glob"],
-            permission_mode="acceptEdits"
-        ),
-    ):
-        if hasattr(message, "result"):
-            print(message.result)
-
-asyncio.run(basic_query())
+**CLAUDE.md 있을 때:**
+```bash
+cd backend
+claude -p "ChatController에 에러 핸들링을 추가해줘"
+# → CLAUDE.md의 규칙을 읽고, 한국어 주석 + record DTO + 빌드 검증까지 수행
 ```
 
-**TypeScript:**
-```typescript
-import { query } from "@anthropic-ai/claude-agent-sdk";
+---
 
-for await (const message of query({
-  prompt: "현재 디렉토리의 파일 목록을 보여줘",
-  options: {
-    allowedTools: ["Bash", "Glob"],
-    permissionMode: "acceptEdits",
-  },
-})) {
-  if ("result" in message) {
-    console.log(message.result);
+### 7.2 실습 2: settings.json으로 권한 제어
+
+**`backend/.claude/settings.json`**:
+```json
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit",
+      "Write",
+      "Glob",
+      "Grep",
+      "Bash(./gradlew build)",
+      "Bash(./gradlew test)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(rm *)",
+      "Bash(git push *)",
+      "Bash(curl *)"
+    ]
   }
 }
 ```
 
-### 7.3 Hooks: 도구 실행 감시/제어
+#### 권한 모드 비교 실험
 
-```python
-import asyncio
-from claude_agent_sdk import query, ClaudeAgentOptions, HookMatcher
+| 모드 | 명령어 | 특징 |
+|------|--------|------|
+| **default** | `claude -p "..."` | 위험 작업마다 승인 요청 |
+| **acceptEdits** | `claude -p --permission-mode acceptEdits "..."` | 파일 수정은 자동 승인 |
+| **plan** | `claude -p --permission-mode plan "..."` | 계획을 먼저 보여주고 승인 후 실행 |
 
-async def audit_hook(input_data, tool_use_id, context):
-    """모든 파일 수정을 감시하는 Hook"""
-    file_path = input_data.get("tool_input", {}).get("file_path", "unknown")
-    print(f"  [AUDIT] 파일 수정 감지: {file_path}")
-    # return {} → 허용
-    # return {"decision": "deny", "reason": "..."} → 거부
-    return {}
+```bash
+# 실험 1: plan 모드로 실행 — 계획부터 보여줌
+claude -p --permission-mode plan "ChatController에 입력값 검증을 추가해줘"
 
-async def run_with_hooks():
-    async for message in query(
-        prompt="README.md 파일을 업데이트해줘",
-        options=ClaudeAgentOptions(
-            permission_mode="acceptEdits",
-            hooks={
-                "PostToolUse": [
-                    HookMatcher(
-                        matcher="Edit|Write",  # Edit, Write 도구만 감시
-                        hooks=[audit_hook]
-                    )
-                ]
-            },
-        ),
-    ):
-        if hasattr(message, "result"):
-            print(f"\n결과: {message.result}")
-
-asyncio.run(run_with_hooks())
+# 실험 2: 읽기 전용 분석 — 도구 제한
+claude -p --allowedTools "Read,Glob,Grep" "이 프로젝트의 보안 취약점을 분석해줘"
 ```
 
-### 7.4 세션 관리: 맥락 유지
+---
 
-```python
-import asyncio
-from claude_agent_sdk import query, ClaudeAgentOptions, SystemMessage
+### 7.3 실습 3: Hooks로 자동 검증
 
-async def multi_step_session():
-    """여러 단계에 걸쳐 맥락을 유지하는 세션"""
-    session_id = None
+파일 수정 후 자동으로 린트/빌드를 실행하는 Hook을 설정합니다.
 
-    # Step 1: 프로젝트 구조 파악
-    print("=== Step 1: 프로젝트 분석 ===")
-    async for message in query(
-        prompt="이 프로젝트의 구조를 파악하고 주요 파일을 설명해줘",
-        options=ClaudeAgentOptions(
-            allowed_tools=["Read", "Glob", "Grep"],
-        ),
-    ):
-        if isinstance(message, SystemMessage) and message.subtype == "init":
-            session_id = message.data["session_id"]
-            print(f"  세션 ID: {session_id}")
-        if hasattr(message, "result"):
-            print(f"  {message.result[:200]}...")
-
-    # Step 2: 같은 세션에서 계속 (맥락 유지!)
-    print("\n=== Step 2: 보안 분석 ===")
-    async for message in query(
-        prompt="방금 분석한 프로젝트에서 보안 취약점을 찾아줘",
-        options=ClaudeAgentOptions(
-            resume=session_id,  # 이전 세션 이어서
-            allowed_tools=["Read", "Grep"],
-        ),
-    ):
-        if hasattr(message, "result"):
-            print(f"  {message.result[:200]}...")
-
-    # Step 3: 이슈 수정
-    print("\n=== Step 3: 수정 적용 ===")
-    async for message in query(
-        prompt="발견된 보안 이슈를 수정해줘",
-        options=ClaudeAgentOptions(
-            resume=session_id,
-            permission_mode="acceptEdits",
-        ),
-    ):
-        if hasattr(message, "result"):
-            print(f"  {message.result[:200]}...")
-
-asyncio.run(multi_step_session())
+**`backend/.claude/settings.json`** (hooks 추가):
+```json
+{
+  "permissions": {
+    "allow": [
+      "Read", "Edit", "Write", "Glob", "Grep",
+      "Bash(./gradlew build)",
+      "Bash(./gradlew test)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Bash(rm *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./gradlew build -q 2>&1 | tail -5"
+          }
+        ]
+      }
+    ]
+  }
+}
 ```
 
-### 7.5 평가(Evaluation) 시스템
+→ Claude가 파일을 **Edit할 때마다 자동으로 빌드가 실행**됩니다.
+→ 빌드가 실패하면 Claude가 에러를 보고 즉시 수정합니다.
 
-**`harness-scripts/evaluation/eval-runner.py`**:
-```python
-"""
-Claude Code Harness 평가 시스템
+#### Hook 없이 vs Hook 있을 때
 
-테스트 케이스를 정의하고, Claude Code가 올바르게 해결하는지 평가합니다.
-Max 구독으로 실행 가능합니다.
-"""
+**Hook 없이:**
+```
+Claude가 코드를 수정함 → "다 했어요" → 실제로 빌드하면 컴파일 에러
+```
 
-import asyncio
-import json
-import tempfile
-import subprocess
-from dataclasses import dataclass, field
-from pathlib import Path
-from datetime import datetime
+**Hook 있을 때:**
+```
+Claude가 코드를 수정함 → 자동 빌드 실행 → 실패 → Claude가 즉시 수정 → 다시 빌드 → 성공
+```
 
-@dataclass
-class TestCase:
-    name: str
-    description: str
-    setup_files: dict[str, str]     # {파일명: 내용}
-    prompt: str                      # Claude에게 줄 지시
-    expected_files: dict[str, str]  # {파일명: 포함되어야 할 문자열}
-    expected_keywords: list[str]    # 응답에 포함되어야 할 키워드
+---
 
-@dataclass
-class EvalResult:
-    test_name: str
-    passed: bool
-    duration_sec: float
-    file_checks: dict[str, bool] = field(default_factory=dict)
-    keyword_checks: dict[str, bool] = field(default_factory=dict)
-    output: str = ""
-    error: str = ""
+### 7.4 실습 4: plan.md와 handoff.md
 
+#### plan.md — 수정 전에 계획을 먼저 쓰기
 
-# ========== 테스트 케이스 정의 ==========
+```bash
+claude -p "ChatController에 rate limiting을 추가하려고 해.
+바로 구현하지 말고 plan.md에 다음을 먼저 적어줘:
+1. 현재 경로
+2. 원인 가설
+3. 수정 범위
+4. 검증 계획
+내가 확인 후 구현을 요청할게."
+```
 
-TEST_CASES = [
-    TestCase(
-        name="bug_fix_simple",
-        description="간단한 파이썬 버그 수정",
-        setup_files={
-            "calculator.py": """
+**생성되는 `plan.md` 예시:**
+```markdown
+# Plan: Rate Limiting 추가
+
+## 현재 경로
+- ChatController.java: /api/chat, /api/chat/stream
+
+## 수정 범위
+- WebConfig.java에 RateLimitFilter 추가
+- 분당 10회 제한, IP 기반
+
+## 검증 계획
+- ./gradlew build 통과
+- curl로 11회 연속 호출 시 429 응답 확인
+```
+
+#### handoff.md — 세션 종료 시 상태 기록
+
+```bash
+claude -p "지금까지 작업한 내용을 handoff.md에 정리해줘.
+다음 사람이 바로 이어서 작업할 수 있도록:
+1. 무엇을 했는지
+2. 무엇이 남았는지
+3. 주의할 점"
+```
+
+---
+
+### 7.5 실습 5: 하네스 전체 조립 — Before/After 비교
+
+#### Before: 하네스 없이 (빈 책상)
+
+```bash
+mkdir /tmp/no-harness && cd /tmp/no-harness
+claude -p "Spring Boot로 간단한 TODO API를 만들어줘"
+# → 어떤 Java 버전? 어떤 빌드 도구? 테스트는? 스타일은?
+# → 매번 다른 결과, 검증 없음
+```
+
+#### After: 하네스 있을 때 (완비된 작업실)
+
+```bash
+mkdir /tmp/with-harness && cd /tmp/with-harness
+
+# 1. CLAUDE.md 생성
+cat > CLAUDE.md << 'EOF'
+# TODO API 프로젝트
+## 명령
+- build: ./gradlew build
+- test: ./gradlew test
+## 안전 규칙
+- 파일 삭제 금지
+- 수정 전 plan.md에 계획 먼저 작성
+## 코드 스타일
+- Java 21, Spring Boot 4.x, Gradle
+- record 타입으로 DTO 구현
+- 한국어 주석
+## 검증
+- 모든 수정 후 ./gradlew build 실행
+EOF
+
+# 2. 권한 설정
+mkdir -p .claude
+cat > .claude/settings.json << 'EOF'
+{
+  "permissions": {
+    "allow": ["Read","Edit","Write","Glob","Grep","Bash(./gradlew *)"],
+    "deny": ["Bash(rm *)","Read(./.env)"]
+  },
+  "hooks": {
+    "PostToolUse": [{
+      "matcher": "Edit",
+      "hooks": [{"type":"command","command":"./gradlew build -q 2>&1 | tail -3"}]
+    }]
+  }
+}
+EOF
+
+# 3. 동일한 프롬프트 실행
+claude -p "Spring Boot로 간단한 TODO API를 만들어줘"
+# → CLAUDE.md 규칙을 따름 (Java 21, record DTO, 한국어 주석)
+# → 파일 수정마다 자동 빌드
+# → 일관된 고품질 결과
+```
+
+---
+
+### 7.6 실습 6: 평가(Eval) 시스템
+
+하네스 유무에 따른 결과 차이를 **정량적으로 측정**합니다.
+
+**`harness-scripts/evaluation/eval-runner.sh`**:
+```bash
+#!/bin/bash
+# 하네스 유무에 따른 결과 비교 평가
+
+set -e
+
+EVAL_DIR=$(mktemp -d)
+echo "=== 하네스 평가 시스템 ==="
+echo "작업 디렉토리: $EVAL_DIR"
+
+# 테스트 케이스: 버그가 있는 파일
+cat > "$EVAL_DIR/calculator.py" << 'PYEOF'
 def add(a, b):
-    return a - b  # BUG: 빼기가 아니라 더하기여야 함
+    return a - b  # BUG
 
 def multiply(a, b):
     return a * b
-""",
-        },
-        prompt="calculator.py의 add 함수에 버그가 있어. 찾아서 수정해줘.",
-        expected_files={"calculator.py": "return a + b"},
-        expected_keywords=["수정", "add"],
-    ),
+PYEOF
 
-    TestCase(
-        name="file_creation",
-        description="새 파일 생성",
-        setup_files={},
-        prompt="hello.py 파일을 만들어줘. print('Hello, World!')를 포함해야 해.",
-        expected_files={"hello.py": "Hello, World!"},
-        expected_keywords=[],
-    ),
+echo ""
+echo "--- 테스트 1: 하네스 없이 ---"
+cd "$EVAL_DIR"
+RESULT1=$(claude -p --max-turns 5 "calculator.py의 버그를 수정해줘" 2>/dev/null)
+FIXED1=$(grep -c "return a + b" calculator.py 2>/dev/null || echo "0")
+echo "버그 수정됨: $( [ "$FIXED1" -gt 0 ] && echo 'YES' || echo 'NO' )"
 
-    TestCase(
-        name="code_analysis_readonly",
-        description="읽기 전용 코드 분석",
-        setup_files={
-            "app.py": """
-import os
-password = "admin123"  # 하드코딩된 비밀번호
-DB_URL = os.getenv("DATABASE_URL", "postgresql://root:root@localhost/db")
+# 원본으로 복구
+cat > "$EVAL_DIR/calculator.py" << 'PYEOF'
+def add(a, b):
+    return a - b  # BUG
 
-def login(user, pw):
-    if pw == password:
-        return True
-    return False
-""",
-        },
-        prompt="app.py의 보안 이슈를 분석해줘. 수정은 하지 말고 분석만 해줘.",
-        expected_files={},
-        expected_keywords=["password", "하드코딩"],
-    ),
-]
+def multiply(a, b):
+    return a * b
+PYEOF
 
+# CLAUDE.md 추가 (하네스 설정)
+cat > "$EVAL_DIR/CLAUDE.md" << 'EOF'
+# 규칙
+- 수정 후 반드시 python -c "from calculator import add; assert add(1,2)==3" 으로 검증
+- 수정 이유를 한국어로 주석에 남길 것
+EOF
 
-# ========== 실행 엔진 ==========
+echo ""
+echo "--- 테스트 2: 하네스 있을 때 ---"
+RESULT2=$(claude -p --max-turns 5 "calculator.py의 버그를 수정해줘" 2>/dev/null)
+FIXED2=$(grep -c "return a + b" calculator.py 2>/dev/null || echo "0")
+HAS_COMMENT=$(grep -c "#" calculator.py 2>/dev/null || echo "0")
+echo "버그 수정됨: $( [ "$FIXED2" -gt 0 ] && echo 'YES' || echo 'NO' )"
+echo "한국어 주석 포함: $( [ "$HAS_COMMENT" -gt 1 ] && echo 'YES' || echo 'NO' )"
 
-def run_test_case(test_case: TestCase) -> EvalResult:
-    """단일 테스트 케이스를 claude -p로 실행"""
-    start = datetime.now()
+echo ""
+echo "=== 결론 ==="
+echo "같은 프롬프트, 같은 모델이지만"
+echo "하네스(CLAUDE.md)가 있으면 검증과 주석까지 포함된 결과를 얻습니다."
 
-    with tempfile.TemporaryDirectory() as tmpdir:
-        # 파일 셋업
-        for filename, content in test_case.setup_files.items():
-            filepath = Path(tmpdir) / filename
-            filepath.parent.mkdir(parents=True, exist_ok=True)
-            filepath.write_text(content)
-
-        # claude -p 실행
-        try:
-            cmd = [
-                "claude", "-p",
-                "--max-turns", "10",
-                "--permission-mode", "acceptEdits",
-                test_case.prompt,
-            ]
-
-            result = subprocess.run(
-                cmd,
-                cwd=tmpdir,
-                capture_output=True,
-                text=True,
-                timeout=120,
-            )
-            output = result.stdout
-            error = result.stderr
-
-        except subprocess.TimeoutExpired:
-            return EvalResult(
-                test_name=test_case.name,
-                passed=False,
-                duration_sec=(datetime.now() - start).total_seconds(),
-                error="타임아웃 (120초)",
-            )
-        except Exception as e:
-            return EvalResult(
-                test_name=test_case.name,
-                passed=False,
-                duration_sec=(datetime.now() - start).total_seconds(),
-                error=str(e),
-            )
-
-        # 파일 검증
-        file_checks = {}
-        for filename, expected_substr in test_case.expected_files.items():
-            filepath = Path(tmpdir) / filename
-            if filepath.exists():
-                content = filepath.read_text()
-                file_checks[filename] = expected_substr in content
-            else:
-                file_checks[filename] = False
-
-        # 키워드 검증
-        keyword_checks = {}
-        output_lower = output.lower()
-        for keyword in test_case.expected_keywords:
-            keyword_checks[keyword] = keyword.lower() in output_lower
-
-        # 종합 판정
-        all_files_ok = all(file_checks.values()) if file_checks else True
-        all_keywords_ok = all(keyword_checks.values()) if keyword_checks else True
-        passed = all_files_ok and all_keywords_ok
-
-        duration = (datetime.now() - start).total_seconds()
-
-        return EvalResult(
-            test_name=test_case.name,
-            passed=passed,
-            duration_sec=duration,
-            file_checks=file_checks,
-            keyword_checks=keyword_checks,
-            output=output[:500],
-            error=error[:200] if error else "",
-        )
-
-
-def run_all_evals():
-    """전체 평가 실행"""
-    print("=" * 60)
-    print("  Claude Code Harness 평가 시스템")
-    print("  (claude -p 사용, Max 구독으로 실행)")
-    print("=" * 60)
-
-    results: list[EvalResult] = []
-
-    for i, tc in enumerate(TEST_CASES, 1):
-        print(f"\n[{i}/{len(TEST_CASES)}] {tc.name}: {tc.description}")
-        result = run_test_case(tc)
-        results.append(result)
-
-        status = "PASS" if result.passed else "FAIL"
-        print(f"  결과: {status} ({result.duration_sec:.1f}초)")
-
-        if result.error:
-            print(f"  오류: {result.error}")
-        for fname, ok in result.file_checks.items():
-            print(f"  파일 {fname}: {'OK' if ok else 'FAIL'}")
-        for kw, ok in result.keyword_checks.items():
-            print(f"  키워드 '{kw}': {'OK' if ok else 'FAIL'}")
-
-    # 요약
-    total = len(results)
-    passed = sum(1 for r in results if r.passed)
-    total_time = sum(r.duration_sec for r in results)
-
-    print(f"\n{'=' * 60}")
-    print(f"  결과: {passed}/{total} 통과 ({passed/total*100:.0f}%)")
-    print(f"  총 소요시간: {total_time:.1f}초")
-    print(f"{'=' * 60}")
-
-    # JSON 리포트
-    report = {
-        "timestamp": datetime.now().isoformat(),
-        "total": total,
-        "passed": passed,
-        "pass_rate": f"{passed/total*100:.0f}%",
-        "total_duration_sec": round(total_time, 1),
-        "results": [
-            {
-                "name": r.test_name,
-                "passed": r.passed,
-                "duration_sec": round(r.duration_sec, 1),
-                "file_checks": r.file_checks,
-                "keyword_checks": r.keyword_checks,
-                "error": r.error or None,
-            }
-            for r in results
-        ],
-    }
-
-    report_path = Path("eval-report.json")
-    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2))
-    print(f"\n리포트 저장: {report_path}")
-
-
-if __name__ == "__main__":
-    run_all_evals()
+rm -rf "$EVAL_DIR"
 ```
 
-### 7.6 Phase 4 실습 체크리스트
+---
 
-- [ ] Agent SDK 설치 (`pip install claude-agent-sdk`)
-- [ ] 기본 query 실행 테스트
-- [ ] Hooks로 파일 수정 감시 테스트
-- [ ] 세션 관리로 다단계 작업 실행
-- [ ] 평가 시스템 실행 (`python eval-runner.py`)
-- [ ] 테스트 케이스 추가하여 평가 확장
-- [ ] 합격률 확인 및 프롬프트 최적화
+### 7.7 Phase 4 실습 체크리스트
+
+- [ ] `backend/CLAUDE.md` 작성하고 `claude -p`로 차이 체험
+- [ ] `backend/.claude/settings.json` 에서 allow/deny 설정
+- [ ] hooks로 Edit 후 자동 빌드 설정 → 빌드 실패 시 자동 수정 확인
+- [ ] plan 모드로 계획 먼저 → 확인 후 구현 패턴 체험
+- [ ] `--allowedTools`로 읽기 전용 분석 실행
+- [ ] handoff.md 생성하여 세션 간 인수인계 체험
+- [ ] Before/After 비교 실험 (하네스 없이 vs 있을 때)
+- [ ] 평가 스크립트로 정량적 차이 측정
+
+### 7.8 Phase 4 핵심 깨달음
+
+```
+Phase 1-2: "LLM에게 도구를 주고 루프를 돌린다"
+Phase 3:   "claude -p가 그걸 이미 다 해준다"
+Phase 4:   "같은 claude -p라도 어떤 하네스 위에서 돌리느냐로 결과가 완전히 달라진다"
+
+하네스 = CLAUDE.md + settings.json + hooks + plan.md + handoff.md
+
+이 최소 구조만 갖추면,
+Claude는 매번 같은 실수를 반복하지 않고
+점점 더 예측 가능한 도구가 된다.
+```
 
 ---
 
@@ -1777,10 +1853,12 @@ Week 3: Phase 3 (Claude Code Harness) ← 핵심!
 ├── Day 4: Spring Boot에서 CLI 호출 서비스 구현
 └── Day 5: 프론트엔드 Harness UI 완성
 
-Week 4: Phase 4 (Agent SDK & 평가)
-├── Day 1-2: Agent SDK 기본 + Hooks + 세션
-├── Day 3-4: 평가 시스템 구축 + 테스트 케이스 작성
-└── Day 5: 전체 복습 + 실전 프로젝트에 적용
+Week 4: Phase 4 (하네스 설계 실습) ← 진짜 핵심!
+├── Day 1: CLAUDE.md 작성 + Before/After 비교
+├── Day 2: settings.json 권한 제어 + 권한 모드 실험
+├── Day 3: Hooks 설정 + 자동 빌드/검증
+├── Day 4: plan.md + handoff.md 패턴 + 전체 조립
+└── Day 5: 평가 시스템으로 하네스 효과 정량 측정
 ```
 
 ### 8.2 Phase별 난이도와 소요시간
@@ -1790,7 +1868,7 @@ Week 4: Phase 4 (Agent SDK & 평가)
 | 1 | 쉬움 | 3-5일 | API 호출 패턴, SSE 스트리밍 |
 | 2 | 중간 | 3-5일 | Tool Use 루프 = Agentic Loop의 본질 |
 | 3 | 중간 | 5-7일 | **`claude -p`가 Phase 2를 대체함** → 이 깨달음이 핵심 |
-| 4 | 어려움 | 5-7일 | SDK로 세밀한 제어, 평가로 품질 보장 |
+| 4 | 어려움 | 5-7일 | **하네스 유무로 같은 모델의 결과가 달라진다** → 핵심 깨달음 |
 
 ### 8.3 핵심 학습 포인트 요약
 
@@ -1804,8 +1882,8 @@ Phase 3에서 깨닫는 것:
    claude -p 한 줄이면 Agentic Loop가 자동 실행된다."
 
 Phase 4에서 완성하는 것:
-  "Agent SDK로 더 세밀하게 제어하고,
-   평가 시스템으로 품질을 보장한다."
+  "같은 claude -p라도 하네스(CLAUDE.md + settings.json + hooks)를
+   갖추면 결과가 완전히 달라진다. 하네스 설계가 진짜 실력이다."
 ```
 
 ### 8.4 주의사항
@@ -1828,7 +1906,7 @@ echo $OPENAI_API_KEY       # OpenAI 키 확인
 # 1. 백엔드 시작
 cd backend
 export OPENAI_API_KEY=sk-...
-mvn spring-boot:run
+./gradlew bootRun
 
 # 2. 프론트엔드 시작 (새 터미널)
 cd frontend
