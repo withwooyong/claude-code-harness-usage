@@ -1,0 +1,13 @@
+이름 | 이메일 | 역할(ADMIN/MEMBER)                                                                                                      
+-----+--------+------------------- 
+Ted | withwooyong@yanadoocorp.com | ADMIN 
+Harrison | kookyh@yanadoocorp.com | MEMBER 
+Jonathan | jonathan@yanadoocorp.com | MEMBER 
+Dior | cj707.lee@yanadoocorp.com | MEMBER 
+Jerome | jby@yanadoocorp.com | MEMBER 
+Linus | hgjeong@yanadoocorp.com | MEMBER 
+Lucius | hoddog@yanadoocorp.com | MEMBER 
+Marco | marco@yanadoocorp.com | MEMBER 
+Miya | seungmi93@yanadoocorp.com | MEMBER 
+Morgan | clansim@yanadoocorp.com | MEMBER 
+Quokka | alakoj@yanadoocorp.com | MEMBER 
